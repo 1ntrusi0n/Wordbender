@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.png binary
+*.ico binary
+# Retain upstream notices byte-for-byte for the SHA-256 provenance inventory.
+THIRD_PARTY_NOTICES/** -text

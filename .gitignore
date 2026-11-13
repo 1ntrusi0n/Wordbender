@@ -1,0 +1,11 @@
+.venv/
+.venv-build/
+__pycache__/
+*.py[cod]
+output/
+build/
+dist/
+artifacts/
+.pytest_cache/
+.cache/
+*.partial.txt
