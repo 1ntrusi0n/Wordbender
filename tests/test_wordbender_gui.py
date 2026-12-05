@@ -168,6 +168,8 @@ class WordbenderWorkspaceTests(unittest.TestCase):
             self.wait(started.is_set)
             self.assertFalse(w.nav_buttons[0].isEnabled())
             self.assertFalse(w.nav_buttons[1].isEnabled())
+            self.assertFalse(w.nav_buttons[3].isEnabled())
+            self.assertFalse(w.tabs.isTabEnabled(3))
             self.assertTrue(panel.cancel_button.isEnabled())
             self.assertFalse(w.content_scroll.isAncestorOf(panel.footer))
             w.content_scroll.verticalScrollBar().setValue(999999)

@@ -48,13 +48,13 @@ def apply_theme(app):
         QLabel#count { color: #435d23; font-size: 30px; font-weight: 700; }
         QLabel#muted { color: #727b69; }
         QLabel#badge { color: #435d23; background: #eef4d9; border-radius: 8px; padding: 4px 9px; }
-        QFrame#card, QWidget#filterPanel { background: white; border: 1px solid #e3e6dc; border-radius: 13px; }
+        QFrame#card, QWidget#filterPanel, QWidget#combinePanel { background: white; border: 1px solid #e3e6dc; border-radius: 13px; }
         QFrame#footer { background: white; border: 1px solid #e3e6dc; border-radius: 13px; }
         QWidget#cardBody { background: white; }
         QTabWidget::pane { background: transparent; border: none; }
         QScrollArea { background: transparent; border: none; }
         QScrollArea > QWidget > QWidget { background: transparent; }
-        QLineEdit, QPlainTextEdit, QSpinBox, QComboBox {
+        QLineEdit, QPlainTextEdit, QSpinBox, QComboBox, QListWidget {
             background: #fbfcf8; border: 1px solid #dce1d3; border-radius: 8px;
             padding: 8px 10px; selection-background-color: #435d23; selection-color: white;
         }

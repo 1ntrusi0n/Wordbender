@@ -3,6 +3,31 @@
 Release checks run on Windows 10 x64 (build 19045), with Python 3.15.1,
 PySide6 6.12.0, and PyInstaller 6.22.3.
 
+## Combine Wordlists update
+
+The updated suite passed **193 tests in 31.044 seconds**. New coverage includes
+all Unique/Sorted combinations, stable Unicode casefold sorting, exact byte
+deduplication, whitespace and blank entries, BOMs, invalid UTF-8, long entries,
+input/output aliases, changed files, SQLite cancellation, output failures,
+temporary-file cleanup, Save As, navigation locks, and worker shutdown.
+
+The fourth tab was rendered and inspected at **1140 × 860**, **700 × 600**, and
+**560 × 500** logical pixels. Navigation wraps below 800 pixels, settings scroll,
+and the job footer remains accessible. These captures use Qt's offscreen
+platform and installed Segoe UI fonts.
+
+A synthetic merge of **400,000 input entries** produced **300,000 unique, sorted
+entries** in **4.392 seconds**, including output verification. Every output line
+was checked, and no temporary files remained. This is a small synthetic check;
+it does not establish performance for multi-gigabyte inputs.
+
+The rebuilt Windows executable passed **12 native smoke checks**, with **8
+output files** verified after process exit. The run used only Windows system
+directories on PATH and exercised the new merge worker, its SQLite dependency,
+and narrow-window controls. Bundled runtime source hashes matched the checkout.
+
+The following sections retain the original 0.1.0 validation record.
+
 ## Automated checks
 
 The renamed checkout passed the original **114 tests** before feature work.

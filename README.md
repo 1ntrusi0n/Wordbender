@@ -2,7 +2,7 @@
 
 <img src="icons/icon64x64.png" alt="Wordbender padlock" width="64" height="64">
 
-**Generate, vary, search, and clean wordlists.** A Windows desktop application
+**Generate, vary, search, clean, and combine wordlists.** A Windows desktop application
 built with Python and Qt6, with a warm olive-and-lime interface.
 
 Created by **1ntrusi0n**.
@@ -165,6 +165,41 @@ the original unchanged. Detected source changes stop the operation.
 Retained entries preserve their order, original bytes, and line endings.
 A UTF-8 BOM is preserved and ignored when matching the first entry. UTF-16/32
 BOMs are rejected. Files should use LF or CRLF line endings.
+
+## Combine Wordlists
+
+Open **Combine Wordlists**, immediately after **Clean wordlist**, and use
+**Add files…** to select two or more text files. You can add files from multiple
+folders, remove selected files, or clear the list. Selecting files does not scan
+their contents. Repeated selections of the same file are ignored.
+
+Both options start checked:
+
+- **Unique** removes identical entries across all selected files, keeping the
+  first occurrence. Case and spaces matter: `Apple` and `apple` remain distinct.
+- **Sorted** orders entries alphabetically without regard to case, preserving
+  their original spelling. Entries with equal case-folded values keep their
+  original order. Sorting uses Unicode case folding, not locale-specific rules.
+
+Turn off **Sorted** to keep the displayed file order and the entries' original
+order within each file. Turn off **Unique** to retain duplicate entries.
+
+**Combine** opens Save As, initially suggesting `combined_wordlist.txt` in the
+current output folder. An existing output requires the usual overwrite
+confirmation. Inputs cannot be used as the output file and remain unchanged.
+
+LF and CRLF inputs are accepted, including a final entry without a newline.
+Spaces and empty entries are preserved. A UTF-8 BOM at the beginning of each
+input is ignored; UTF-16/32 BOMs are rejected. Entry bytes, including invalid
+UTF-8 bytes, are preserved. Output has no BOM and uses one LF after each entry.
+
+Combining runs in the background with reading, ordering, and writing progress.
+Sorting and deduplication use temporary disk storage; memory does not grow with
+the number of entries, though a single long entry must fit in memory. Allow
+space in the destination folder for temporary storage and the combined output.
+The destination is published only after success. Canceling, closing the app, or
+a detected error removes temporary work and leaves existing files unchanged.
+**Open output folder** opens the completed file's location.
 
 ## Development and Windows builds
 

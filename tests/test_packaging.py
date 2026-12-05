@@ -115,6 +115,7 @@ class PackagingTests(unittest.TestCase):
             self.assertEqual(status, 0, report.get("error", report.get("cleanup_error")))
             self.assertTrue(report["success"])
             self.assertIn("gui_multiple_keywords_suffixes_and_shared_limits", report["checks"])
+            self.assertIn("gui_combine_unique_sorted_and_persistent_output", report["checks"])
             self.assertIn("worker_shutdown_output_persistence_and_isolated_preferences", report["checks"])
             self.assertGreaterEqual(len(report["persistent_outputs"]), 7)
             for artifact in report["persistent_outputs"]:

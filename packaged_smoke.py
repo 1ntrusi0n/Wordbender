@@ -288,6 +288,29 @@ def run_smoke_test(report_path: Path, app: QApplication | None = None) -> int:
         capture("cleanup")
         passed("gui_wordlist_search_preview")
 
+        window.tabs.setCurrentIndex(3)
+        panel = window.combine_panel
+        first = fixture_root / "combine first.txt"
+        second = fixture_root / "combine second.txt"
+        first.write_bytes(b"\xef\xbb\xbfzebra\r\nApple\napple\napple\n")
+        second.write_bytes("banana\nApple\nÉclair".encode("utf-8"))
+        original_sources = (first.read_bytes(), second.read_bytes())
+        panel.add_files([first, second])
+        _require(panel.unique_check.isChecked() and panel.sorted_check.isChecked(), "Combine defaults are incorrect.")
+        combined = fixture_root / "combined café.txt"
+        panel._begin(combined)
+        _wait(app, lambda: not panel.is_running(), "GUI wordlist combination")
+        _require(combined.read_bytes() == "Apple\napple\nbanana\nzebra\nÉclair\n".encode("utf-8"), "Combined entries or sort order are incorrect.")
+        _require((first.read_bytes(), second.read_bytes()) == original_sources, "Combining changed a source.")
+        _require(panel.open_folder_button.isEnabled(), "The combined output location is unavailable.")
+        persistent(combined)
+        capture("combine")
+        window.resize(700, 600)
+        capture("combine-narrow")
+        _require(not panel.start_button.visibleRegion().isEmpty(), "Combine action is clipped in a narrow window.")
+        _require(not window.content_scroll.isAncestorOf(panel.footer), "Combine controls scroll out of view.")
+        passed("gui_combine_unique_sorted_and_persistent_output")
+
         modules = loaded_windows_modules()
         report["loaded_modules"] = modules
         relevant = [path for path in modules if Path(path).name.lower().startswith(("python", "qt6", "pyside6", "shiboken6")) or Path(path).name.lower() in ("qwindows.dll", "qoffscreen.dll")]
@@ -310,7 +333,7 @@ def run_smoke_test(report_path: Path, app: QApplication | None = None) -> int:
 
         remembered_output = window.output_folder.text()
         window.close()
-        _wait(app, lambda: window._preview_thread is None and window._generation_thread is None and not window.filter_panel.is_running(), "all Qt workers to stop")
+        _wait(app, lambda: window._preview_thread is None and window._generation_thread is None and not window.filter_panel.is_running() and not window.combine_panel.is_running(), "all Qt workers to stop")
         window.close()
         window.deleteLater()
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
@@ -319,7 +342,7 @@ def run_smoke_test(report_path: Path, app: QApplication | None = None) -> int:
         window = MainWindow(settings=QSettings(str(preferences_path), QSettings.Format.IniFormat))
         _require(window.output_folder.text() == remembered_output, "The chosen output folder was not remembered by a new window.")
         window.close()
-        _wait(app, lambda: window._preview_thread is None and window._generation_thread is None and not window.filter_panel.is_running(), "the reopened window to stop")
+        _wait(app, lambda: window._preview_thread is None and window._generation_thread is None and not window.filter_panel.is_running() and not window.combine_panel.is_running(), "the reopened window to stop")
         window.close()
         window.deleteLater()
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
@@ -337,7 +360,7 @@ def run_smoke_test(report_path: Path, app: QApplication | None = None) -> int:
         if window is not None:
             try:
                 window.close()
-                _wait(app, lambda: window._preview_thread is None and window._generation_thread is None and not window.filter_panel.is_running(), "worker cleanup")
+                _wait(app, lambda: window._preview_thread is None and window._generation_thread is None and not window.filter_panel.is_running() and not window.combine_panel.is_running(), "worker cleanup")
                 window.close()
                 window.deleteLater()
                 QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)

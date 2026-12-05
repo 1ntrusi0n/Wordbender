@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 from generate_Words import LARGE_FILE_BYTES
 from wordbender_core import GenerationPlan, GenerationSettings, build_plan, save_plan
 from filter_gui import FilterPanel
+from combine_gui import CombinePanel
 from app_info import (
     APP_NAME, AUTHOR, REPOSITORY_URL, VERSION, application_icon,
     configure_windows_identity, default_output_directory,
@@ -262,21 +263,20 @@ class MainWindow(QMainWindow):
         workspace.setContentsMargins(24, 16, 24, 18)
         workspace.setSpacing(14)
         outer.addLayout(workspace, 1)
-        nav_row = QHBoxLayout()
-        nav_row.setSpacing(8)
+        self.nav_layout = QGridLayout()
+        self.nav_layout.setSpacing(8)
         self.navigation = QButtonGroup(self)
         self.navigation.setExclusive(True)
         self.nav_buttons = []
-        for index, text in enumerate(("Combinations", "Word substitutions", "Clean wordlist")):
+        for index, text in enumerate(("Combinations", "Word substitutions", "Clean wordlist", "Combine Wordlists")):
             button = QPushButton(text)
             button.setObjectName("nav")
             button.setCheckable(True)
             button.setAccessibleName(f"Open {text.lower()}")
             self.navigation.addButton(button, index)
             self.nav_buttons.append(button)
-            nav_row.addWidget(button)
-        nav_row.addStretch()
-        workspace.addLayout(nav_row)
+        self._arrange_navigation()
+        workspace.addLayout(self.nav_layout)
         self.content_scroll = QScrollArea()
         self.content_scroll.setWidgetResizable(True)
         self.content_scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -295,9 +295,12 @@ class MainWindow(QMainWindow):
         self._build_substitutions()
         self.filter_panel = FilterPanel(self)
         self.tabs.addTab(self.filter_panel, "Clean wordlist")
+        self.combine_panel = CombinePanel(self, output_directory=self._directory)
+        self.tabs.addTab(self.combine_panel, "Combine Wordlists")
         self.tabs._size_current_page()
-        self.filter_panel.running_changed.connect(self._filter_running_changed)
-        self.filter_panel.idle.connect(self._filter_idle)
+        for panel in (self.filter_panel, self.combine_panel):
+            panel.running_changed.connect(self._tool_running_changed)
+            panel.idle.connect(self._tool_idle)
         self._build_preview()
         self.columns.addWidget(self.preview_card, 2, Qt.AlignmentFlag.AlignTop)
         content.addLayout(self.columns, 1)
@@ -306,9 +309,10 @@ class MainWindow(QMainWindow):
         self.content_scroll.setWidget(self.content_body)
         workspace.addWidget(self.content_scroll, 1)
         self._build_footer(workspace)
-        # Both job footers stay outside the scrollable settings area.
-        workspace.addWidget(self.filter_panel.footer)
-        self.filter_panel.footer.setVisible(False)
+        # Job controls stay visible outside the scrollable settings area.
+        for panel in (self.filter_panel, self.combine_panel):
+            workspace.addWidget(panel.footer)
+            panel.footer.setVisible(False)
         self.navigation.idClicked.connect(self.tabs.setCurrentIndex)
         self.tabs.currentChanged.connect(self._sync_navigation)
         self._sync_navigation()
@@ -557,11 +561,25 @@ class MainWindow(QMainWindow):
         parent_layout.addWidget(self.generation_footer)
 
     def _sync_navigation(self, *_):
-        filtering = self.filter_panel.is_running()
         generating = self._generation_thread is not None
+        active_tool = next((index for index, panel in ((2, self.filter_panel), (3, self.combine_panel))
+                            if panel.is_running()), None)
         for index, button in enumerate(self.nav_buttons):
             button.setChecked(index == self.tabs.currentIndex())
-            button.setEnabled(not generating and (not filtering or index == 2))
+            button.setEnabled(not generating and (active_tool is None or index == active_tool))
+            self.tabs.setTabEnabled(index, active_tool is None or index == active_tool)
+
+    def _arrange_navigation(self):
+        for button in self.nav_buttons:
+            self.nav_layout.removeWidget(button)
+        for column in range(5):
+            self.nav_layout.setColumnStretch(column, 0)
+        narrow = self.width() < 800
+        for index, button in enumerate(self.nav_buttons):
+            self.nav_layout.addWidget(button, index // 2 if narrow else 0, index % 2 if narrow else index)
+        self.nav_layout.setColumnStretch(0 if narrow else 4, 1)
+        if narrow:
+            self.nav_layout.setColumnStretch(1, 1)
 
     def _fit_screen(self):
         screen = self.screen() or QApplication.primaryScreen()
@@ -580,6 +598,8 @@ class MainWindow(QMainWindow):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
+        if hasattr(self, "nav_layout"):
+            self._arrange_navigation()
         if hasattr(self, "columns"):
             narrow = self.width() < 980
             self.columns.setDirection(QBoxLayout.Direction.TopToBottom if narrow else QBoxLayout.Direction.LeftToRight)
@@ -602,7 +622,7 @@ class MainWindow(QMainWindow):
         banner.addWidget(title, 1)
         layout.addLayout(banner)
         layout.addWidget(self._label(f"Created by {AUTHOR}", "section"))
-        layout.addWidget(self._label("Build, explore, and clean wordlists with a focused desktop workspace.", "muted"))
+        layout.addWidget(self._label("Build, explore, clean, and combine wordlists in a focused desktop workspace.", "muted"))
         repository = QLabel(f'<a href="{REPOSITORY_URL}">{REPOSITORY_URL}</a>')
         repository.setOpenExternalLinks(True)
         repository.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
@@ -668,9 +688,12 @@ class MainWindow(QMainWindow):
         self._plan = None
         self.generate_button.setEnabled(False)
         is_filter = self.tabs.currentIndex() == 2
+        is_combine = self.tabs.currentIndex() == 3
+        is_generator = self.tabs.currentIndex() in (0, 1)
         for widget in (self.preview_card, self.output_card, self.limits_card, self.generation_footer):
-            widget.setVisible(not is_filter)
+            widget.setVisible(is_generator)
         self.filter_panel.footer.setVisible(is_filter)
+        self.combine_panel.footer.setVisible(is_combine)
         for check, fields in (
             (self.append_numbers, (self.number_start, self.number_end)),
             (self.append_years, (self.year_start, self.year_end)),
@@ -682,7 +705,7 @@ class MainWindow(QMainWindow):
             for field in fields:
                 field.setEnabled(check.isChecked())
         self.tabs.updateGeometry()
-        if is_filter:
+        if not is_generator:
             self._preview_timer.stop()
             return
         self.count_label.setText("Calculating…")
@@ -705,7 +728,7 @@ class MainWindow(QMainWindow):
 
     @Slot()
     def _start_preview(self):
-        if self._closing or self._generation_thread is not None or self.tabs.currentIndex() == 2:
+        if self._closing or self._generation_thread is not None or self.tabs.currentIndex() not in (0, 1):
             return
         # One preview at a time; edits are coalesced and stale results ignored.
         if self._preview_thread is not None:
@@ -772,7 +795,7 @@ class MainWindow(QMainWindow):
         worker.deleteLater()
         if self._closing:
             self._finish_close()
-        elif stale and self.tabs.currentIndex() != 2:
+        elif stale and self.tabs.currentIndex() in (0, 1):
             self._preview_timer.start()
 
     def _browse(self):
@@ -781,7 +804,8 @@ class MainWindow(QMainWindow):
             self.output_folder.setText(directory)
 
     def _generate(self):
-        if self._plan is None or not self._plan.total or self._generation_thread is not None or self.filter_panel.is_running():
+        if (self._plan is None or not self._plan.total or self._generation_thread is not None
+                or self.filter_panel.is_running() or self.combine_panel.is_running()):
             return
         plan = self._plan
         if plan.size_bytes >= LARGE_FILE_BYTES:
@@ -870,26 +894,27 @@ class MainWindow(QMainWindow):
                 self.status_label.setText(f"Open this folder in your file manager: {self._last_output.parent}")
 
     def _finish_close(self):
-        if self._preview_thread is None and self._generation_thread is None and not self.filter_panel.is_running():
+        if (self._preview_thread is None and self._generation_thread is None
+                and not self.filter_panel.is_running() and not self.combine_panel.is_running()):
             QTimer.singleShot(0, self.close)
 
     @Slot(bool)
-    def _filter_running_changed(self, running):
-        for index in (0, 1):
-            self.tabs.setTabEnabled(index, not running)
+    def _tool_running_changed(self, running):
         self._sync_navigation()
 
     @Slot()
-    def _filter_idle(self):
+    def _tool_idle(self):
         if self._closing:
             self._finish_close()
 
     def closeEvent(self, event: QCloseEvent):
         self._closing = True
         self._preview_timer.stop()
-        if self._preview_thread is not None or self._generation_thread is not None or self.filter_panel.is_running():
+        if (self._preview_thread is not None or self._generation_thread is not None
+                or self.filter_panel.is_running() or self.combine_panel.is_running()):
             self._cancel_generation()
             self.filter_panel.cancel()
+            self.combine_panel.cancel()
             self.centralWidget().setEnabled(False)
             event.ignore()
         else:

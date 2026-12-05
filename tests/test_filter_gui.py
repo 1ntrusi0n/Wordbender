@@ -112,7 +112,7 @@ class FilterTabTests(unittest.TestCase):
         original = b"Dog\r\n$2a$08$hash\r\nprefix$2a$08$inside\n$2a$09$keep\n $2a$08$keep\n$2a$08$end"
         expected = b"Dog\r\nprefix$2a$08$inside\n$2a$09$keep\n $2a$08$keep\n"
         path = self.prepare_file(original)
-        self.assertEqual(self.window.tabs.count(), 3)
+        self.assertEqual(self.window.tabs.count(), 4)
         self.assertFalse(self.window.samples.isVisible())
         self.assertFalse(self.window.output_card.isVisible())
         self.assertFalse(self.window.generate_button.isVisible())
