@@ -1,5 +1,7 @@
 # Third-party notices
 
+Wordbender's application logo is by [Icons8](https://icons8.com/).
+
 Wordbender's Windows distribution includes the Python interpreter, PySide6,
 Shiboken6, Qt libraries/plugins, and the PyInstaller bootloader. Their authors
 retain their respective copyrights and licenses. The application metadata

@@ -12,6 +12,7 @@ a = Analysis(
         (str(root / "THIRD_PARTY_NOTICES.md"), "."),
         (str(root / "THIRD_PARTY_NOTICES"), "THIRD_PARTY_NOTICES"),
         (str(root / "build" / "build-manifest.json"), "."),
+        (str(root / "update_helper.ps1"), "."),
     ],
     hiddenimports=["packaged_smoke"],
     hookspath=[str(root / "packaging" / "hooks")],

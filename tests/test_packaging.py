@@ -35,11 +35,11 @@ class PackagingTests(unittest.TestCase):
     def test_identity_and_version_resource_agree(self):
         self.assertEqual(app_info.APP_NAME, "Wordbender")
         self.assertEqual(app_info.AUTHOR, "1ntrusi0n")
-        self.assertEqual(app_info.VERSION, "0.2.0")
+        self.assertEqual(app_info.VERSION, "0.3.0")
         self.assertEqual(app_info.REPOSITORY_URL, "https://github.com/1ntrusi0n/Wordbender")
         resource = build_support.version_resource()
         compile(resource, "version_info.txt", "eval")
-        self.assertIn("filevers=(0, 2, 0, 0)", resource)
+        self.assertIn("filevers=(0, 3, 0, 0)", resource)
         self.assertIn("StringStruct('ProductName', 'Wordbender')", resource)
         self.assertIn("StringStruct('CompanyName', '1ntrusi0n')", resource)
 
@@ -82,7 +82,7 @@ class PackagingTests(unittest.TestCase):
         compile((ROOT / "Wordbender.spec").read_text(encoding="utf-8"), "Wordbender.spec", "exec")
         compile((ROOT / "packaging" / "hooks" / "hook-PySide6.QtGui.py").read_text(encoding="utf-8"), "QtGui hook", "exec")
         hashes = build_support.source_hashes()
-        for relative in ("wordbender_gui.py", "wordbender_core.py", "theme.py", "packaged_smoke.py", "Wordbender.spec", "icons/Wordbender.ico", "icons/chevron-down.png"):
+        for relative in ("wordbender_gui.py", "wordbender_core.py", "wordbender_update.py", "update_helper.ps1", "theme.py", "packaged_smoke.py", "Wordbender.spec", "icons/Wordbender.ico", "icons/chevron-down.png"):
             self.assertEqual(hashes[relative], hashlib.sha256((ROOT / relative).read_bytes()).hexdigest())
 
     def test_vendored_license_inventory_matches_the_files(self):

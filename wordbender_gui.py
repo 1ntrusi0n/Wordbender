@@ -5,6 +5,7 @@ from __future__ import annotations
 import shutil
 import sys
 import threading
+import time
 from datetime import date
 from pathlib import Path
 
@@ -20,6 +21,8 @@ from generate_Words import LARGE_FILE_BYTES
 from wordbender_core import GenerationPlan, GenerationSettings, build_plan, save_plan
 from filter_gui import FilterPanel
 from combine_gui import CombinePanel
+from job_progress import format_progress
+from update_gui import UpdateController
 from app_info import (
     APP_NAME, AUTHOR, REPOSITORY_URL, VERSION, application_icon,
     configure_windows_identity, default_output_directory,
@@ -154,11 +157,15 @@ class MainWindow(QMainWindow):
         self._generation_thread = None
         self._closing = False
         self._last_output = None
+        self._generation_started = 0.0
+        self.updater = UpdateController(self)
         self._preview_timer = QTimer(self)
         self._preview_timer.setSingleShot(True)
         self._preview_timer.setInterval(220)
         self._preview_timer.timeout.connect(self._start_preview)
         self._build_ui()
+        self.updater.changed.connect(self._sync_update_controls)
+        self.updater.idle.connect(self._tool_idle)
         self._connect_inputs()
         self._settings_changed()
         geometry = self.preferences.value("windowGeometry")
@@ -253,6 +260,11 @@ class MainWindow(QMainWindow):
         header_row.addLayout(brand)
         header_row.addStretch()
         header_row.addWidget(self._label(f"v{VERSION}", "version"))
+        self.update_button = QPushButton("Update")
+        self.update_button.setObjectName("headerButton")
+        self.update_button.setVisible(False)
+        self.update_button.clicked.connect(self.updater.install)
+        header_row.addWidget(self.update_button)
         self.about_button = QPushButton("About")
         self.about_button.setObjectName("headerButton")
         self.about_button.clicked.connect(self._about)
@@ -566,8 +578,30 @@ class MainWindow(QMainWindow):
                             if panel.is_running()), None)
         for index, button in enumerate(self.nav_buttons):
             button.setChecked(index == self.tabs.currentIndex())
-            button.setEnabled(not generating and (active_tool is None or index == active_tool))
+            button.setEnabled(not self.updater.busy and not generating and (active_tool is None or index == active_tool))
             self.tabs.setTabEnabled(index, active_tool is None or index == active_tool)
+        self._sync_update_controls()
+
+    def _jobs_running(self):
+        return (self._generation_thread is not None or self.filter_panel.is_running()
+                or self.combine_panel.is_running())
+
+    def _sync_update_controls(self):
+        self.update_button.setVisible(self.updater.release is not None and self.updater.enabled)
+        self.update_button.setEnabled(not self._jobs_running() and self.updater.worker is None and not self._closing)
+        self.update_button.setToolTip(self.updater.status)
+        self.filter_panel.footer.setEnabled(not self.updater.busy)
+        self.combine_panel.footer.setEnabled(not self.updater.busy)
+        if self.updater.busy:
+            self.tabs.setEnabled(False)
+            self.generate_button.setEnabled(False)
+            for button in self.nav_buttons:
+                button.setEnabled(False)
+        elif not self._jobs_running() and not self._closing:
+            self.tabs.setEnabled(True)
+            self.generate_button.setEnabled(self._plan is not None and self._plan.total > 0)
+            for button in self.nav_buttons:
+                button.setEnabled(True)
 
     def _arrange_navigation(self):
         for button in self.nav_buttons:
@@ -627,11 +661,28 @@ class MainWindow(QMainWindow):
         repository.setOpenExternalLinks(True)
         repository.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
         layout.addWidget(repository)
+        updates = QCheckBox("Check for updates automatically")
+        updates.setObjectName("autoUpdates")
+        updates.setChecked(self.updater.enabled)
+        updates.toggled.connect(self.updater.set_enabled)
+        layout.addWidget(updates)
+        update_status = self._label(self.updater.status, "muted")
+        update_status.setMaximumWidth(460)
+        refresh_status = lambda: update_status.setText(self.updater.status)
+        self.updater.changed.connect(refresh_status)
+        layout.addWidget(update_status)
+        credit = QLabel('Logo by <a href="https://icons8.com/">Icons8</a>')
+        credit.setObjectName("logoCredit")
+        credit.setOpenExternalLinks(True)
+        credit.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
+        layout.addWidget(credit)
         close = QPushButton("Close")
         close.setObjectName("primary")
         close.clicked.connect(dialog.accept)
         layout.addWidget(close, 0, Qt.AlignmentFlag.AlignRight)
         dialog.exec()
+        self.updater.changed.disconnect(refresh_status)
+        dialog.deleteLater()
 
     def _connect_inputs(self):
         self.tabs.currentChanged.connect(self._settings_changed)
@@ -773,7 +824,7 @@ class MainWindow(QMainWindow):
         )
         if not plan.total:
             self.status_label.setText("No entries match your final-length limits. Adjust the limits to generate a wordlist.")
-        self.generate_button.setEnabled(self._generation_thread is None and plan.total > 0)
+        self.generate_button.setEnabled(self._generation_thread is None and plan.total > 0 and not self.updater.busy)
 
     @Slot(int, str)
     def _preview_failed(self, revision, message):
@@ -805,7 +856,7 @@ class MainWindow(QMainWindow):
 
     def _generate(self):
         if (self._plan is None or not self._plan.total or self._generation_thread is not None
-                or self.filter_panel.is_running() or self.combine_panel.is_running()):
+                or self.filter_panel.is_running() or self.combine_panel.is_running() or self.updater.busy):
             return
         plan = self._plan
         if plan.size_bytes >= LARGE_FILE_BYTES:
@@ -832,6 +883,7 @@ class MainWindow(QMainWindow):
         self.progress_bar.setValue(0)
         self.status_label.setText("Starting generation…")
         worker = GenerationThread(plan, directory, self)
+        self._generation_started = time.monotonic()
         self._generation_thread = worker
         self._sync_navigation()
         worker.progress.connect(self._generation_progress)
@@ -844,7 +896,8 @@ class MainWindow(QMainWindow):
     def _generation_progress(self, written, total):
         self.progress_bar.setValue(written * 1000 // max(total, 1))
         if not self._generation_thread.cancel_event.is_set():
-            self.status_label.setText(f"Saving {written:,} of {total:,} results…")
+            detail = format_progress(written, total, time.monotonic() - self._generation_started)
+            self.status_label.setText(f"Saving {written:,} of {total:,} results · {detail}")
 
     @Slot(object)
     def _generation_completed(self, result):
@@ -895,7 +948,8 @@ class MainWindow(QMainWindow):
 
     def _finish_close(self):
         if (self._preview_thread is None and self._generation_thread is None
-                and not self.filter_panel.is_running() and not self.combine_panel.is_running()):
+                and not self.filter_panel.is_running() and not self.combine_panel.is_running()
+                and self.updater.worker is None):
             QTimer.singleShot(0, self.close)
 
     @Slot(bool)
@@ -911,13 +965,20 @@ class MainWindow(QMainWindow):
         self._closing = True
         self._preview_timer.stop()
         if (self._preview_thread is not None or self._generation_thread is not None
-                or self.filter_panel.is_running() or self.combine_panel.is_running()):
+                or self.filter_panel.is_running() or self.combine_panel.is_running() or self.updater.worker is not None):
             self._cancel_generation()
             self.filter_panel.cancel()
             self.combine_panel.cancel()
+            self.updater.cancel()
             self.centralWidget().setEnabled(False)
             event.ignore()
         else:
+            if not self.updater.commit_install():
+                self._closing = False
+                self.centralWidget().setEnabled(True)
+                self._sync_navigation()
+                event.ignore()
+                return
             self.preferences.setValue("windowGeometry", self.saveGeometry())
             if self.output_folder.text().strip():
                 self.preferences.setValue("outputFolder", self.output_folder.text().strip())
@@ -945,6 +1006,28 @@ def main() -> int:
         return run_smoke_test(Path(sys.argv[index + 1]), app)
     window = MainWindow()
     window.show()
+    if "--update-result" in sys.argv:
+        index = sys.argv.index("--update-result")
+        if index + 1 < len(sys.argv):
+            from wordbender_update import StagedUpdate, update_result
+            try:
+                result = update_result(sys.argv[index + 1])
+                message = (f"Updated to Wordbender {result['version']}." if result["state"] == "complete"
+                           else "The update could not be installed.")
+                if result.get("error"):
+                    message += "\n" + result["error"]
+                QTimer.singleShot(0, lambda text=message: QMessageBox.information(window, "Wordbender update", text))
+                if not result.get("backup_dir"):
+                    staging = Path(sys.argv[index + 1]).absolute().parent
+                    def clean_update():
+                        try:
+                            StagedUpdate(staging, staging / "Wordbender", result["version"]).cleanup()
+                        except (OSError, ValueError):
+                            pass
+                    QTimer.singleShot(5000, clean_update)
+            except (OSError, ValueError, KeyError):
+                pass
+    QTimer.singleShot(500, window.updater.check)
     return app.exec()
 
 

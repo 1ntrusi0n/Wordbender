@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 import time
+from job_progress import format_progress
 from pathlib import Path
 
 from PySide6.QtCore import QThread, Qt, QUrl, Signal, Slot
@@ -377,11 +378,11 @@ class FilterPanel(QWidget):
                 else "Finishing the save and closing the file…"
             )
         else:
-            elapsed = max(time.monotonic() - self._started, 0.001)
-            speed = int(progress.processed_bytes / elapsed)
+            detail = format_progress(progress.processed_bytes, progress.total_bytes,
+                                     time.monotonic() - self._started, "bytes")
             self.status_label.setText(
                 f"Processed {byte_size(progress.processed_bytes)} of {byte_size(progress.total_bytes)}"
-                f"   ·   {byte_size(speed)}/s"
+                f"   ·   {detail}"
             )
 
     @Slot(object)

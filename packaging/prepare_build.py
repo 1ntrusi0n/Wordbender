@@ -83,7 +83,7 @@ VSVersionInfo(
 
 def source_hashes() -> dict[str, str]:
     """Snapshot runtime source and assets so mid-build edits cannot ship unnoticed."""
-    paths = set(ROOT.glob("*.py")) | {ROOT / "Wordbender.spec"}
+    paths = set(ROOT.glob("*.py")) | {ROOT / "Wordbender.spec", ROOT / "update_helper.ps1"}
     paths.update(path for path in (ROOT / "icons").rglob("*") if path.is_file())
     paths.update((ROOT / "packaging" / "hooks").glob("*.py"))
     return {path.relative_to(ROOT).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest() for path in sorted(paths)}

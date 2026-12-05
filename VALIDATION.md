@@ -1,7 +1,36 @@
-# Wordbender 0.2.0 validation
+# Wordbender 0.3.0 validation
 
 Release checks run on Windows 10 x64 (build 19045), with Python 3.15.1,
 PySide6 6.12.0, and PyInstaller 6.22.3.
+
+## Updates, progress estimates, and About
+
+The 0.3.0 suite passed **224 tests in 90.553 seconds**. New coverage checks release
+versions and assets, HTTPS download restrictions, checksums, unsafe ZIP paths,
+extraction limits, canceled downloads, staging cleanup, preferences, update-button
+visibility, job locks, shutdown, and speed/time estimates.
+
+Real Windows PowerShell helper tests replace managed application files while
+preserving unrelated wordlists, wait for the parent process to exit, refuse an
+uncommitted update, reject a mismatched manifest, and restore the old files after
+a simulated copy failure. These fixtures use isolated temporary installations.
+
+An anonymous download of the public **0.2.0** release was checked against both
+GitHub's asset digest and `SHA256SUMS.txt`, validated, extracted, and cleaned up.
+No installed application was changed by that download check.
+
+The About dialog includes the checked update preference and linked Icons8 logo
+credit. New UI captures cover the Update button and active job progress at narrow
+and normal sizes (560 × 500, 700 × 600, and 1140 × 860). Held-worker captures use
+illustrative rates, not benchmark data.
+
+The Windows 0.3.0 executable passed **13 native smoke checks**, with **8 output
+files** verified after process exit. Checks ran from a separate extracted folder
+with only Windows system directories on PATH. The packaged helper, update
+preference, Icons8 credit, narrow header, rate formatter, and existing wordlist
+tools passed; runtime source hashes and executable version metadata matched.
+
+The sections below retain the earlier release validation records.
 
 ## Combine Wordlists update
 

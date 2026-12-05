@@ -8,7 +8,7 @@ from PySide6.QtGui import QIcon
 
 
 APP_NAME = "Wordbender"
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 AUTHOR = "1ntrusi0n"
 REPOSITORY_URL = "https://github.com/1ntrusi0n/Wordbender"
 WINDOWS_APP_ID = "1ntrusi0n.Wordbender"

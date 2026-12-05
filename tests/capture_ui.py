@@ -29,6 +29,9 @@ def main():
     from PySide6.QtWidgets import QApplication
     import wordbender_gui as gui
     import filter_gui
+    import combine_gui
+    from wordbender_update import ReleaseInfo
+    from wordlist_combine import CombineProgress
     from wordlist_filter import FilterProgress
 
     app = QApplication([])
@@ -70,6 +73,11 @@ def main():
         window.output_folder.setText(str(gui.default_output_directory()))
         settle(lambda: window._preview_thread is None and window._plan is not None)
         capture(window, "combinations")
+        window.updater.release = ReleaseInfo("99.0.0", "test.zip", "https://github.com/test", 1, "https://github.com/checksum")
+        window.updater.changed.emit()
+        capture(window, "update-available-held-fixture")
+        window.updater.release = None
+        window.updater.changed.emit()
         window.nav_buttons[1].click()
         window.word.setText("Coffee\nSummer\nWeekend")
         window.include_case.setChecked(True)
@@ -111,6 +119,7 @@ def main():
 
             def held_save(plan, directory, cancel, progress):
                 # Deliberately held visual fixture; progress is illustrative.
+                cancel.wait(timeout=1)
                 progress(plan.total // 3, plan.total)
                 cancel.wait(timeout=10)
                 return save(plan, directory, cancel, progress)
@@ -142,6 +151,7 @@ def main():
 
             def held_search(path, rule, cancel, progress):
                 # Illustrative large counters; the only real source is 4 lines.
+                cancel.wait(timeout=1)
                 progress(FilterProgress(64 * 1024**2, 256 * 1024**2, 750000, 250000))
                 cancel.wait(timeout=10)
                 return search(path, rule, cancel, progress)
@@ -152,6 +162,24 @@ def main():
                 capture(window, "active-cleanup-held-fixture")
                 window.filter_panel.cancel_button.click()
                 settle(lambda: not window.filter_panel.is_running())
+
+            second = Path(temporary) / "second-wordlist.txt"
+            second.write_text("apple\nBanana\n", encoding="utf-8")
+            window.nav_buttons[3].click()
+            panel = window.combine_panel
+            panel.add_files([source, second])
+            combine = combine_gui.combine_wordlists
+            def held_combine(paths, destination, **kwargs):
+                kwargs["cancel"].wait(timeout=1)
+                kwargs["progress"](CombineProgress("reading", 64 * 1024**2, 256 * 1024**2, 1000000, 0, 250000))
+                kwargs["cancel"].wait(timeout=10)
+                return combine(paths, destination, **kwargs)
+            with patch.object(combine_gui, "combine_wordlists", side_effect=held_combine):
+                panel._begin(Path(temporary) / "combined.txt")
+                settle(lambda: panel.progress_bar.value() > 0)
+                capture(window, "active-combine-held-fixture")
+                panel.cancel_button.click()
+                settle(lambda: not panel.is_running())
 
         def capture_about():
             dialog = app.activeModalWidget()
@@ -168,7 +196,7 @@ def main():
     (args.output / "manifest.json").write_text(json.dumps({
         "scale_factor": args.scale, "logical_width": args.width, "logical_height": args.height,
         "states": captured,
-        "visual_fixture_note": "The two active-*-held-fixture images use real Qt workers paused before work with illustrative progress. All other states use the real backend and bounded temporary files. Responsiveness is verified separately.",
+        "visual_fixture_note": "Held-fixture images use illustrative progress or an available-release fixture. All other states use the real backend and bounded temporary files. Responsiveness is verified separately.",
     }, indent=2) + "\n", encoding="utf-8")
     print(f"Captured scale {args.scale} at {args.width}x{args.height}: {args.output}")
 

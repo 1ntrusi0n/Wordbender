@@ -9,7 +9,7 @@ Created by **1ntrusi0n**.
 
 ## Download and run
 
-1. Download **Wordbender-0.2.0-windows-x64.zip** from
+1. Download **Wordbender-0.3.0-windows-x64.zip** from
    [GitHub Releases](https://github.com/1ntrusi0n/Wordbender/releases).
 2. Extract the whole ZIP into a folder.
 3. Double-click **Wordbender.exe** inside that folder.
@@ -96,6 +96,34 @@ letters. Source words are not normalized.
 Generation runs in the background. Existing files are never overwritten:
 repeated runs receive numbered filenames. Output uses UTF-8, one entry per line,
 with LF line endings.
+
+Generation, search, cleanup, and combining show processing speed and estimated
+time remaining. Estimates use the average rate so far; combining estimates the
+current reading or writing phase. Startup and work with no measurable total
+show an estimating message. Disk speed and entry sizes can change the estimate.
+
+## Updates and About
+
+Wordbender checks this repository's latest stable GitHub release in the background
+when it opens. When a newer Windows release is available, **Update** appears in
+the top right. Click it to download, verify, install, and restart automatically.
+The button waits until any active wordlist job has finished. Download preparation
+can be canceled; installation begins only after Wordbender closes.
+
+In **About**, uncheck **Check for updates automatically** to opt out. The setting
+is remembered, and disabling it stops startup network checks. A failed check does
+not interrupt your work; its status appears in About. Checks use the public GitHub
+API without an account or token. A connection failure or GitHub rate limit may
+delay update availability until the next check.
+
+Automatic replacement is supported by the portable Windows release in a writable
+folder. The updater verifies SHA-256 checksums and the package layout, backs up
+application files, and restores them if installation fails. It preserves unrelated
+files and wordlist output. Source checkouts should be updated through Git and their
+Python environment. Versions before **0.3.0** need one manual download to gain the
+updater; subsequent compatible releases can be installed with **Update**.
+
+The application logo is by [Icons8](https://icons8.com/), credited in About.
 
 **Cancel** stops generation and keeps completed output lines in a clearly named
 `.partial.txt` file. Closing the window cancels safely and waits for workers

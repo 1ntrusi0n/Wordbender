@@ -20,8 +20,8 @@ import time
 import traceback
 
 from PySide6 import __version__ as pyside_version
-from PySide6.QtCore import QCoreApplication, QEvent, QLibraryInfo, QSettings, qVersion
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QCoreApplication, QEvent, QLibraryInfo, QSettings, QTimer, qVersion
+from PySide6.QtWidgets import QApplication, QCheckBox, QDialog, QLabel
 
 from app_info import APP_NAME, AUTHOR, VERSION, application_icon, default_output_directory, resource_path
 from wordbender_core import GenerationSettings, build_plan, save_plan
@@ -158,6 +158,35 @@ def run_smoke_test(report_path: Path, app: QApplication | None = None) -> int:
         window.prefix.setText("\u00e9-")
         window.suffix.setText("\U0001f642")
         window.show()
+
+        from wordbender_update import ReleaseInfo
+        from job_progress import format_progress
+        _require(resource_path("update_helper.ps1").is_file(), "Missing updater helper resource.")
+        _require(window.updater.enabled and window.updater.worker is None, "Unexpected update preference or live network check.")
+        _require("500 entries/s" in format_progress(1000, 4000, 2), "Missing throughput formatter.")
+        _require("6s left" in format_progress(1000, 4000, 2), "Missing time remaining estimate.")
+        about_evidence = []
+        def inspect_about():
+            dialog = window.findChild(QDialog)
+            if dialog is not None:
+                checkbox = dialog.findChild(QCheckBox, "autoUpdates")
+                credit = dialog.findChild(QLabel, "logoCredit")
+                about_evidence.append(bool(checkbox and checkbox.isChecked() and credit and "https://icons8.com/" in credit.text()))
+                dialog.grab().save(str(fixture_root / "packaged-about.png"))
+                dialog.accept()
+        QTimer.singleShot(100, inspect_about)
+        window._about()
+        _require(about_evidence == [True], "About update preference or Icons8 credit is missing.")
+        window.updater.release = ReleaseInfo("99.0.0", "test.zip", "https://github.com/test", 1, "https://github.com/checksum")
+        window.updater.changed.emit()
+        window.resize(560, 500)
+        app.processEvents()
+        _require(window.update_button.isVisible() and window.update_button.parentWidget().rect().contains(window.update_button.geometry()), "Update button is clipped at narrow width.")
+        capture("update-narrow")
+        window.updater.release = None
+        window.updater.changed.emit()
+        window.resize(1140, 860)
+        passed("updater_resources_about_credit_and_progress_estimates")
 
         def preview():
             _wait(app, lambda: window._plan is not None and window._preview_thread is None and window.generate_button.isEnabled(), "a valid GUI preview")

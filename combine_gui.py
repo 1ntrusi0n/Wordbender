@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import os
 import threading
+import time
+from job_progress import format_progress
 from pathlib import Path
 
 from PySide6.QtCore import QThread, Qt, QUrl, Signal, Slot
@@ -244,6 +246,8 @@ class CombinePanel(QWidget):
             sort=self.sorted_check.isChecked(), overwrite=overwrite, parent=self,
         )
         self._worker = worker
+        self._phase = "reading"
+        self._phase_started = time.monotonic()
         self.progress_bar.setRange(0, 1000)
         self.progress_bar.setValue(0)
         self.summary_label.setText("Read: 0 entries   ·   Written: 0 entries")
@@ -267,21 +271,28 @@ class CombinePanel(QWidget):
 
     @Slot(object)
     def _progress(self, progress):
+        if getattr(self, "_phase", None) != progress.phase:
+            self._phase = progress.phase
+            self._phase_started = time.monotonic()
         self.summary_label.setText(
             f"Read: {progress.read_lines:,}   ·   Written: {progress.written_lines:,}"
             f"   ·   Duplicates removed: {progress.duplicates:,}"
         )
         if progress.phase == "ordering":
             self.progress_bar.setRange(0, 0)
-            status = "Ordering entries…"
+            status = "Ordering entries… · Estimating speed and time left…"
         else:
             self.progress_bar.setRange(0, 1000)
             if progress.phase == "writing":
                 value = 700 + 299 * progress.written_lines // max(progress.total_lines, 1)
                 status = "Writing combined wordlist…"
+                status += " · " + format_progress(progress.written_lines, progress.total_lines,
+                                                   time.monotonic() - self._phase_started)
             else:
                 value = 700 * progress.processed_bytes // max(progress.total_bytes, 1)
                 status = f"Reading wordlists: {progress.processed_bytes:,} of {progress.total_bytes:,} bytes…"
+                status += " · " + format_progress(progress.processed_bytes, progress.total_bytes,
+                                                   time.monotonic() - self._phase_started, "bytes")
             self.progress_bar.setValue(min(value, 999))
         if self._worker is not None and not self._worker.cancel_event.is_set():
             self.status_label.setText(status)

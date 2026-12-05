@@ -7,7 +7,7 @@ param(
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 $projectRoot = Split-Path -Parent $PSScriptRoot
-if (-not $ArchivePath) { $ArchivePath = Join-Path $projectRoot "dist\Wordbender-0.2.0-windows-x64.zip" }
+if (-not $ArchivePath) { $ArchivePath = Join-Path $projectRoot "dist\Wordbender-0.3.0-windows-x64.zip" }
 $ArchivePath = (Resolve-Path -LiteralPath $ArchivePath).Path
 if (-not $OutputDirectory) {
     $OutputDirectory = Join-Path ([IO.Path]::GetTempPath()) ("Wordbender-validation-" + [Guid]::NewGuid().ToString("N"))
@@ -77,7 +77,7 @@ if ($report.PSObject.Properties.Name -contains "preferences") {
     if ($preferencesHash -ne $report.preferences.sha256) { throw "Preferences changed after process exit." }
 }
 $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($executable)
-if ($version.ProductName -ne "Wordbender" -or $version.CompanyName -ne "1ntrusi0n" -or $version.FileVersion -ne "0.2.0.0") {
+if ($version.ProductName -ne "Wordbender" -or $version.CompanyName -ne "1ntrusi0n" -or $version.FileVersion -ne "0.3.0.0") {
     throw "Executable version metadata is incorrect."
 }
 Write-Output "Packaged native-Windows smoke passed with PATH limited to Windows directories."
