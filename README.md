@@ -9,7 +9,7 @@ Created by **1ntrusi0n**.
 
 ## Download and run
 
-1. Download **Wordbender-0.1.0-windows-x64.zip** from
+1. Download **Wordbender-0.2.0-windows-x64.zip** from
    [GitHub Releases](https://github.com/1ntrusi0n/Wordbender/releases).
 2. Extract the whole ZIP into a folder.
 3. Double-click **Wordbender.exe** inside that folder.

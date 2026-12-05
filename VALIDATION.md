@@ -1,11 +1,11 @@
-# Wordbender 0.1.0 validation
+# Wordbender 0.2.0 validation
 
 Release checks run on Windows 10 x64 (build 19045), with Python 3.15.1,
 PySide6 6.12.0, and PyInstaller 6.22.3.
 
 ## Combine Wordlists update
 
-The updated suite passed **193 tests in 31.044 seconds**. New coverage includes
+The 0.2.0 release suite passed **193 tests in 29.223 seconds**. New coverage includes
 all Unique/Sorted combinations, stable Unicode casefold sorting, exact byte
 deduplication, whitespace and blank entries, BOMs, invalid UTF-8, long entries,
 input/output aliases, changed files, SQLite cancellation, output failures,

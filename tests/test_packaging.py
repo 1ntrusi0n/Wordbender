@@ -35,11 +35,11 @@ class PackagingTests(unittest.TestCase):
     def test_identity_and_version_resource_agree(self):
         self.assertEqual(app_info.APP_NAME, "Wordbender")
         self.assertEqual(app_info.AUTHOR, "1ntrusi0n")
-        self.assertEqual(app_info.VERSION, "0.1.0")
+        self.assertEqual(app_info.VERSION, "0.2.0")
         self.assertEqual(app_info.REPOSITORY_URL, "https://github.com/1ntrusi0n/Wordbender")
         resource = build_support.version_resource()
         compile(resource, "version_info.txt", "eval")
-        self.assertIn("filevers=(0, 1, 0, 0)", resource)
+        self.assertIn("filevers=(0, 2, 0, 0)", resource)
         self.assertIn("StringStruct('ProductName', 'Wordbender')", resource)
         self.assertIn("StringStruct('CompanyName', '1ntrusi0n')", resource)
 
